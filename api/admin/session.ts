@@ -21,7 +21,7 @@ interface SupabaseFactor {
 
 interface SupabaseUser {
   email?: string;
-  factors?: SupabaseFactor[];
+  factors?: SupabaseFactor[] | null;
 }
 
 interface SupabaseSession {
@@ -78,59 +78,38 @@ async function beginLogin(
   }
 
   const user = await getSupabaseUser(env, session.access_token);
-  if (!user || user.email?.toLowerCase() !== env.adminEmail || !Array.isArray(user.factors)) {
+  if (!user) {
     return json(res, 503, { error: 'Impossible de vérifier les facteurs de sécurité.' });
   }
+  if (user.email?.toLowerCase() !== env.adminEmail) {
+    return json(res, 403, { error: 'Ce compte n’a pas accès à l’administration.' });
+  }
+  const factors = user.factors ?? [];
+  if (!Array.isArray(factors)) {
+    return json(res, 503, { error: 'La réponse des facteurs de sécurité est invalide.' });
+  }
 
-  const totpFactors = user.factors.filter((factor) => factor.factor_type === 'totp');
-  const verifiedFactor = totpFactors.find((factor) => factor.status === 'verified');
-  let factorId: string;
-  let enrollment: { qr_code?: string; secret?: string } | null = null;
+  const verifiedFactors = factors.filter((factor) => factor.status === 'verified');
+  const verifiedFactor = verifiedFactors.find((factor) => factor.factor_type === 'totp');
 
-  if (verifiedFactor) {
-    factorId = verifiedFactor.id;
-  } else {
-    for (const factor of totpFactors.filter((item) => item.status === 'unverified')) {
-      const deleteResponse = await authRequest(
-        env,
-        `/factors/${encodeURIComponent(factor.id)}`,
-        session.access_token,
-        { method: 'DELETE' }
-      );
-      if (!deleteResponse.ok) {
-        return json(res, 503, { error: 'Impossible de reprendre la configuration TOTP.' });
-      }
-    }
-
-    const enrollResponse = await authRequest(env, '/factors', session.access_token, {
-      method: 'POST',
-      body: JSON.stringify({
-        factor_type: 'totp',
-        friendly_name: 'ABDIAS_X404 admin',
-      }),
+  if (verifiedFactors.length > 0 && !verifiedFactor) {
+    return json(res, 503, {
+      error: 'Ce compte utilise une méthode MFA non prise en charge. Configurez TOTP pour vous connecter.',
     });
-    if (!enrollResponse.ok) {
-      return json(res, 503, { error: 'Impossible de démarrer la configuration TOTP.' });
-    }
-    const factor = (await enrollResponse.json()) as {
-      id?: string;
-      totp?: { qr_code?: string; secret?: string };
-    };
-    if (!factor.id || !factor.totp?.qr_code || !factor.totp.secret) {
-      return json(res, 503, { error: 'La réponse de configuration TOTP est invalide.' });
-    }
-    factorId = factor.id;
-    enrollment = factor.totp;
+  }
+
+  const maxAge = Math.max(60, Math.min(session.expires_in ?? 3600, 3600));
+  if (!verifiedFactor) {
+    setSessionCookie(res, session.access_token, maxAge);
+    clearPendingSessionCookie(res);
+    return json(res, 200, { authenticated: true });
   }
 
   setPendingSessionCookie(res, session.access_token);
   return json(res, 200, {
     authenticated: false,
-    stage: enrollment ? 'enroll' : 'verify',
-    factorId,
-    ...(enrollment
-      ? { qrCode: enrollment.qr_code, secret: enrollment.secret }
-      : {}),
+    stage: 'verify',
+    factorId: verifiedFactor.id,
   });
 }
 

@@ -152,13 +152,22 @@ export async function requireAdmin(req: VercelRequest, res: VercelResponse) {
       json(res, 401, { error: 'Session expirée. Veuillez vous reconnecter.' });
       return null;
     }
-    const user = (await response.json()) as { email?: string };
-    if (!hasAal2Session(token)) {
-      json(res, 401, { error: 'Connexion requise avec double authentification.' });
-      return null;
-    }
+    const user = (await response.json()) as {
+      email?: string;
+      factors?: Array<{ status?: string }> | null;
+    };
     if (user.email?.toLowerCase() !== env.adminEmail) {
       json(res, 403, { error: 'Ce compte n’a pas accès à l’administration.' });
+      return null;
+    }
+    const factors = user.factors ?? [];
+    if (!Array.isArray(factors)) {
+      json(res, 503, { error: 'Impossible de vérifier les facteurs de sécurité.' });
+      return null;
+    }
+    const hasVerifiedFactor = factors.some((factor) => factor.status === 'verified');
+    if (hasVerifiedFactor && !hasAal2Session(token)) {
+      json(res, 401, { error: 'Connexion requise avec double authentification.' });
       return null;
     }
     return env;

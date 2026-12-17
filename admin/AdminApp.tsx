@@ -227,14 +227,20 @@ export default function AdminApp() {
     try {
       const session = await request<{
         authenticated: boolean;
-        stage: 'enroll' | 'verify';
-        factorId: string;
+        stage?: 'enroll' | 'verify';
+        factorId?: string;
         qrCode?: string;
         secret?: string;
       }>('/api/admin/session', {
         method: 'POST',
         body: JSON.stringify({ email, password }),
       });
+      if (session.authenticated) {
+        setPassword('');
+        await reload();
+        setAuthenticated(true);
+        return;
+      }
       if (!session.factorId || !session.stage) {
         throw new Error('La réponse de connexion est invalide.');
       }
