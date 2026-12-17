@@ -267,7 +267,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ profile, lang, onExplo
             <img
               src={HERO_PERSON_PATH}
               alt={`${profile.displayName} face à la montagne`}
-              className="w-full h-full object-contain object-bottom opacity-0"
+              onError={() => console.error(`Impossible de charger l’image du hero : ${HERO_PERSON_PATH}`)}
+              className="w-full h-full object-contain object-bottom"
             />
           )}
         </div>
