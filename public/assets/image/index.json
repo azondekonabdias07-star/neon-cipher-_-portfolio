@@ -1,0 +1,107 @@
+{
+  "directory": "/assets/image",
+  "images": [
+    {
+      "key": "heroBackground",
+      "filename": "hero-mountain-trees.jpg",
+      "path": "/assets/image/hero-mountain-trees.jpg",
+      "usage": "Hero section background"
+    },
+    {
+      "key": "heroPersonCutout",
+      "filename": "hero-person-cutout.jpg",
+      "path": "/assets/image/hero-person-cutout.jpg",
+      "usage": "Hero section foreground portrait"
+    },
+    {
+      "key": "profileAvatar",
+      "filename": "abdias-profile.jpg",
+      "path": "/assets/image/abdias-profile.jpg",
+      "usage": "Abdias AZONDEKON official profile portrait (About, CV, Contact, Gallery)"
+    },
+    {
+      "key": "brandVisual",
+      "filename": "abdias-x404-visual.png",
+      "path": "/assets/image/abdias-x404-visual.png",
+      "usage": "ABDIAS_X404 visual identity artwork (Projects folder & Photo Gallery)"
+    },
+    {
+      "key": "projectMjciBeauty",
+      "filename": "project-mjci-beauty.png",
+      "path": "/assets/image/project-mjci-beauty.png",
+      "usage": "MJCI Beauty Center project preview"
+    },
+    {
+      "key": "projectIplaysPwa",
+      "filename": "project-iplays-pwa.png",
+      "path": "/assets/image/project-iplays-pwa.png",
+      "usage": "iPlays PWA Audio Player project preview"
+    },
+    {
+      "key": "projectSenditLocal",
+      "filename": "project-sendit-local.png",
+      "path": "/assets/image/project-sendit-local.png",
+      "usage": "SendiT Local File Transfer official visual"
+    },
+    {
+      "key": "projectPortfolio",
+      "filename": "project-portfolio-personnel.jpg",
+      "path": "/assets/image/project-portfolio-personnel.jpg",
+      "usage": "Personal Portfolio project showcase photo"
+    },
+    {
+      "key": "galleryCyberAudit",
+      "filename": "gallery-cyber-audit.jpg",
+      "path": "/assets/image/gallery-cyber-audit.jpg",
+      "usage": "NetGuard Recon Python audit gallery & certificate photo"
+    },
+    {
+      "key": "gallerySocLab",
+      "filename": "gallery-soc-lab.jpg",
+      "path": "/assets/image/gallery-soc-lab.jpg",
+      "usage": "AegisSOC Threat Hunting Lab gallery photo"
+    },
+    {
+      "key": "galleryCtfArena",
+      "filename": "gallery-ctf-arena.jpg",
+      "path": "/assets/image/gallery-ctf-arena.jpg",
+      "usage": "CyberDefense CTF Arena gallery & distinctions photo"
+    },
+    {
+      "key": "certPentest",
+      "filename": "cert-pentest-redteam.jpg",
+      "path": "/assets/image/cert-pentest-redteam.jpg",
+      "usage": "Certificate photo — Cybersecurity & Pentesting (Abdias AZONDEKON)"
+    },
+    {
+      "key": "certSocDefense",
+      "filename": "cert-soc-defense.jpg",
+      "path": "/assets/image/cert-soc-defense.jpg",
+      "usage": "Certificate photo — SOC Analyst & SIEM Defense (Abdias AZONDEKON)"
+    },
+    {
+      "key": "certAppsecOwasp",
+      "filename": "cert-owasp-appsec.jpg",
+      "path": "/assets/image/cert-owasp-appsec.jpg",
+      "usage": "Certificate photo — OWASP AppSec & Full-Stack Development (Abdias AZONDEKON)"
+    },
+    {
+      "key": "awardCtfTrophy",
+      "filename": "award-ctf-trophy.jpg",
+      "path": "/assets/image/award-ctf-trophy.jpg",
+      "usage": "Distinction photo — 1st Prize CTF CyberDefense Trophy"
+    },
+    {
+      "key": "awardHackathonTrophy",
+      "filename": "award-hackathon-trophy.jpg",
+      "path": "/assets/image/award-hackathon-trophy.jpg",
+      "usage": "Distinction photo — AppSec Hackathon Winner Trophy"
+    },
+    {
+      "key": "awardSocMedal",
+      "filename": "award-soc-medal.jpg",
+      "path": "/assets/image/award-soc-medal.jpg",
+      "usage": "Distinction photo — Cybersecurity Champion Medallion"
+    }
+  ]
+}
