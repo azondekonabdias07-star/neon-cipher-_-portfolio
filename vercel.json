@@ -1,7 +1,6 @@
 {
   "rewrites": [
     { "source": "/about", "destination": "/index.html" },
-    { "source": "/admin", "destination": "/index.html" },
-    { "source": "/admin/:path*", "destination": "/index.html" }
+    { "source": "/abdi4s-x404-panel-2026", "destination": "/index.html" }
   ]
 }

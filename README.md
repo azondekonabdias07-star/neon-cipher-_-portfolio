@@ -21,4 +21,4 @@ View your app in AI Studio: https://ai.studio/apps/d2e5f801-36d9-4159-8402-054f4
 
 ## Administration
 
-The secure administration area is available at `/admin` after deploying to Vercel and configuring Supabase. Follow the [admin setup guide](./admin/README.md) to create the database tables, configure the administrator account, and add server-only environment variables.
+The secure administration area is available at `/abdi4s-x404-panel-2026` after deploying to Vercel and configuring Supabase. Follow the [admin setup guide](./admin/README.md) to create the database tables, configure the administrator account, and add server-only environment variables.

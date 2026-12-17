@@ -8,6 +8,22 @@
       name="description"
       content="Portfolio d'Abdias AZONDEKON (ABDIAS_X404) — Cybersécurité, Pentesting & Développement Full-Stack."
     />
+    <script>
+      if (window.location.pathname.replace(/\/+$/, '') === '/abdi4s-x404-panel-2026') {
+        const adminManifest = document.createElement('link');
+        adminManifest.rel = 'manifest';
+        adminManifest.href = '/admin.webmanifest';
+        document.head.append(adminManifest);
+        const adminTheme = document.createElement('meta');
+        adminTheme.name = 'theme-color';
+        adminTheme.content = '#0f172a';
+        document.head.append(adminTheme);
+        const adminRobots = document.createElement('meta');
+        adminRobots.name = 'robots';
+        adminRobots.content = 'noindex, nofollow';
+        document.head.append(adminRobots);
+      }
+    </script>
     <meta property="og:title" content="Abdias AZONDEKON · ABDIAS_X404 | Cybersécurité & Développement" />
     <meta
       property="og:description"

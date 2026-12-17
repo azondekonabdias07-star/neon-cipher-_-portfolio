@@ -60,15 +60,28 @@ const sections: Array<{
 ];
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, {
-    ...init,
-    headers: {
-      ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
-      ...init?.headers,
-    },
-  });
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      ...init,
+      headers: {
+        ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+        ...init?.headers,
+      },
+    });
+  } catch {
+    throw new Error(
+      'Impossible de joindre /api. Vérifiez le domaine public, la protection Vercel et le déploiement des fonctions serveur.'
+    );
+  }
   if (!response.headers.get('content-type')?.includes('application/json')) {
-    throw new Error('API admin indisponible. Pour le développement local, lancez `vercel dev`.');
+    const responseUrl = new URL(response.url, window.location.href);
+    if (response.redirected && responseUrl.hostname === 'vercel.com') {
+      throw new Error('Ce déploiement est protégé par Vercel. Utilisez le domaine de production public.');
+    }
+    throw new Error(
+      `L’API admin n’a pas répondu en JSON (HTTP ${response.status}). Vérifiez que les fonctions /api sont déployées et que le Root Directory Vercel contient le dossier api/.`
+    );
   }
   const result = (await response.json().catch(() => ({}))) as T & { error?: string };
   if (!response.ok) {
