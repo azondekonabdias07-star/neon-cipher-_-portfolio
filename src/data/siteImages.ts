@@ -7,7 +7,7 @@ export interface SiteImageEntry {
 
 export const SITE_IMAGES = {
   heroBackground: '/assets/image/hero-mountain-trees.jpg',
-  heroPersonCutout: '/assets/image/hero-person-cutout.jpg',
+  heroPersonCutout: '/assets/image/hero-person-cutout.png',
   profileAvatar: '/assets/image/abdias-profile.jpg',
   brandVisual: '/assets/image/abdias-x404-visual.png',
   projectMjciBeauty: '/assets/image/project-mjci-beauty.png',
@@ -34,7 +34,7 @@ export const SITE_IMAGE_INDEX: SiteImageEntry[] = [
   },
   {
     key: 'heroPersonCutout',
-    filename: 'hero-person-cutout.jpg',
+    filename: 'hero-person-cutout.png',
     path: SITE_IMAGES.heroPersonCutout,
     usage: 'Portrait de la section Hero',
   },

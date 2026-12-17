@@ -1,8 +1,8 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Language, TRANSLATIONS } from '../data/i18n';
 
 export const SPOTIFY_EMBED_URL =
-  'https://open.spotify.com/embed/artist/7bXgB6jMjp9ATFy66eO08Z?utm_source=generator&theme=0';
+  'https://open.spotify.com/embed/artist/7bXgB6jMjp9ATFy66eO08Z?utm_source=generator&theme=0&autoplay=1';
 
 const SpotifyBrandIcon: React.FC = () => (
   <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0" aria-hidden="true">
@@ -16,6 +16,60 @@ const SpotifyBrandIcon: React.FC = () => (
 
 export const AudioPlayerBar: React.FC<{ lang: Language }> = ({ lang }) => {
   const t = TRANSLATIONS[lang].audio;
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const lastScrollYRef = useRef(0);
+  const lastUserInputAtRef = useRef(0);
+
+  useEffect(() => {
+    lastScrollYRef.current = window.scrollY;
+
+    const markUserInput = () => {
+      lastUserInputAtRef.current = performance.now();
+    };
+
+    const preventAutomaticScrollToPlayer = () => {
+      const iframe = iframeRef.current;
+      if (!iframe) return;
+
+      const currentScrollY = window.scrollY;
+      const previousScrollY = lastScrollYRef.current;
+      const scrollDelta = currentScrollY - previousScrollY;
+      const { top, bottom } = iframe.getBoundingClientRect();
+      const previousTop = top + scrollDelta;
+      const previousBottom = bottom + scrollDelta;
+      const scrollingTowardOffscreenPlayer =
+        (scrollDelta > 0 && previousTop >= window.innerHeight) ||
+        (scrollDelta < 0 && previousBottom <= 0);
+
+      if (
+        scrollingTowardOffscreenPlayer &&
+        performance.now() - lastUserInputAtRef.current > 1500
+      ) {
+        window.scrollTo({ top: previousScrollY, behavior: 'instant' });
+        return;
+      }
+
+      lastScrollYRef.current = currentScrollY;
+    };
+
+    const userInputEvents = [
+      'wheel',
+      'touchstart',
+      'touchmove',
+      'pointerdown',
+      'pointermove',
+      'keydown',
+    ];
+    userInputEvents.forEach((event) =>
+      window.addEventListener(event, markUserInput, { passive: true })
+    );
+    window.addEventListener('scroll', preventAutomaticScrollToPlayer, { passive: true });
+
+    return () => {
+      userInputEvents.forEach((event) => window.removeEventListener(event, markUserInput));
+      window.removeEventListener('scroll', preventAutomaticScrollToPlayer);
+    };
+  }, []);
 
   return (
     <div className="bg-[#121212] text-white border-t border-white/10">
@@ -33,12 +87,13 @@ export const AudioPlayerBar: React.FC<{ lang: Language }> = ({ lang }) => {
       {/* Official Spotify Artist & Tracks Embed */}
       <div className="px-2.5 pb-2.5 sm:px-3 sm:pb-3">
         <iframe
+          ref={iframeRef}
           title={t.spotifyIframeTitle}
           src={SPOTIFY_EMBED_URL}
           width="100%"
           height="352"
           allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-          loading="lazy"
+          loading="eager"
           className="w-full h-[352px] border-0 rounded-xl bg-[#181818] block"
         />
       </div>

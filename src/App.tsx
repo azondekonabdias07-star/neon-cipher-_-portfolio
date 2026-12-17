@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FloatingNav, NavSection } from './components/FloatingNav';
 import { HeroSection } from './components/HeroSection';
 import { AboutSection } from './components/AboutSection';
@@ -60,6 +60,7 @@ function parseHashRoute(
 export default function App() {
   const [store, setStore] = useState<PortfolioStoreData>(() => loadPortfolioStore());
   const [lang, setLang] = useState<Language>(() => loadSavedLanguage());
+  const [isAboutPage, setIsAboutPage] = useState(() => window.location.pathname === '/about');
 
   // Localized view of all portfolio content
   const localized = useMemo(() => {
@@ -125,6 +126,7 @@ export default function App() {
   const [pageRoute, setPageRoute] = useState<PortfolioPageRoute | null>(() =>
     parseHashRoute(store.projects, store.certificates, store.awards)
   );
+  const pendingSectionRef = useRef<NavSection | null>(null);
 
   // Keep selected item inside pageRoute in sync when switching language
   const syncedPageRoute = useMemo<PortfolioPageRoute | null>(() => {
@@ -191,8 +193,16 @@ export default function App() {
         parseHashRoute(localized.projects, localized.certificates, localized.awards)
       );
     };
+    const onPopState = () => {
+      setIsAboutPage(window.location.pathname === '/about');
+      onHashChange();
+    };
     window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+    window.addEventListener('popstate', onPopState);
+    return () => {
+      window.removeEventListener('hashchange', onHashChange);
+      window.removeEventListener('popstate', onPopState);
+    };
   }, [localized.projects, localized.certificates, localized.awards]);
 
   const openPageRoute = (route: PortfolioPageRoute) => {
@@ -216,9 +226,43 @@ export default function App() {
     }, 40);
   };
 
+  const openAboutPage = () => {
+    pendingSectionRef.current = null;
+    if (window.location.pathname !== '/about') {
+      window.history.pushState(null, '', '/about');
+    }
+    setPageRoute(null);
+    setIsAboutPage(true);
+    setActiveSection('about');
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
+
+  useEffect(() => {
+    const section = pendingSectionRef.current;
+    if (!isAboutPage || !section) return;
+
+    pendingSectionRef.current = null;
+    const targetId = section === 'portfolio' ? 'portfolio-showcase' : section;
+    window.requestAnimationFrame(() => {
+      document
+        .getElementById(targetId)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }, [isAboutPage]);
+
+  const openWelcomePage = () => {
+    if (window.location.pathname !== '/') {
+      window.history.pushState(null, '', '/');
+    }
+    setPageRoute(null);
+    setIsAboutPage(false);
+    setActiveSection('home');
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
+
   // Track active section and light/dark nav theme on scroll
   useEffect(() => {
-    if (syncedPageRoute) return;
+    if (!isAboutPage || syncedPageRoute) return;
     const handleScroll = () => {
       const scrollPos = window.scrollY + window.innerHeight * 0.35;
       const sections: NavSection[] = ['home', 'about', 'portfolio', 'contact'];
@@ -242,9 +286,27 @@ export default function App() {
     handleScroll();
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
-  }, [syncedPageRoute]);
+  }, [isAboutPage, syncedPageRoute]);
 
   const scrollToSection = (section: NavSection) => {
+    if (section === 'home') {
+      if (isAboutPage) {
+        openWelcomePage();
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+      return;
+    }
+    if (!isAboutPage) {
+      pendingSectionRef.current = section;
+      if (window.location.pathname !== '/about') {
+        window.history.pushState(null, '', '/about');
+      }
+      setPageRoute(null);
+      setIsAboutPage(true);
+      setActiveSection(section);
+      return;
+    }
     const targetId = section === 'portfolio' ? 'portfolio-showcase' : section;
     const el = document.getElementById(targetId) ?? document.getElementById(section);
     if (el) {
@@ -323,56 +385,60 @@ export default function App() {
 
   return (
     <div className="min-h-screen w-full overflow-x-clip">
-      <FloatingNav
-        activeSection={activeSection}
-        isLightSurface={isLightSurface}
-        lang={lang}
-        onChangeLang={handleChangeLang}
-        onNavigate={scrollToSection}
-      />
-
       <main>
-        <HeroSection
-          profile={localized.profile}
+        <FloatingNav
+          activeSection={activeSection}
+          isLightSurface={isAboutPage && isLightSurface}
           lang={lang}
-          onExplore={() => scrollToSection('about')}
+          onChangeLang={handleChangeLang}
+          onNavigate={scrollToSection}
         />
 
-        <AboutSection
-          profile={localized.profile}
-          education={localized.education}
-          experience={localized.experience}
-          projectsCount={localized.projects.length}
-          certificatesCount={localized.certificates.length}
-          awardsCount={localized.awards.length}
-          lang={lang}
-          onOpenCV={() => setCvOpen(true)}
-          onJumpToPortfolio={handleJumpToPortfolio}
-          onOpenCategoryPage={(tab) => openPageRoute({ kind: 'category', tab })}
-        />
+        {isAboutPage ? (
+          <>
+            <AboutSection
+              profile={localized.profile}
+              education={localized.education}
+              experience={localized.experience}
+              projectsCount={localized.projects.length}
+              certificatesCount={localized.certificates.length}
+              awardsCount={localized.awards.length}
+              lang={lang}
+              onOpenCV={() => setCvOpen(true)}
+              onJumpToPortfolio={handleJumpToPortfolio}
+              onOpenCategoryPage={(tab) => openPageRoute({ kind: 'category', tab })}
+            />
 
-        <PortfolioSection
-          profile={localized.profile}
-          projects={localized.projects}
-          certificates={localized.certificates}
-          awards={localized.awards}
-          photos={localized.photos}
-          activeTab={portfolioTab}
-          lang={lang}
-          onTabChange={setPortfolioTab}
-          onOpenCategoryPage={(tab) => openPageRoute({ kind: 'category', tab })}
-          onSelectProject={(project) => openPageRoute({ kind: 'project', project })}
-          onSelectCertificate={(cert) => openPageRoute({ kind: 'certificate', cert })}
-          onSelectAward={(award) => openPageRoute({ kind: 'award', award })}
-          onSelectPhoto={setSelectedPhoto}
-        />
+            <PortfolioSection
+              profile={localized.profile}
+              projects={localized.projects}
+              certificates={localized.certificates}
+              awards={localized.awards}
+              photos={localized.photos}
+              activeTab={portfolioTab}
+              lang={lang}
+              onTabChange={setPortfolioTab}
+              onOpenCategoryPage={(tab) => openPageRoute({ kind: 'category', tab })}
+              onSelectProject={(project) => openPageRoute({ kind: 'project', project })}
+              onSelectCertificate={(cert) => openPageRoute({ kind: 'certificate', cert })}
+              onSelectAward={(award) => openPageRoute({ kind: 'award', award })}
+              onSelectPhoto={setSelectedPhoto}
+            />
 
-        <ContactSection
-          profile={localized.profile}
-          lang={lang}
-          onAddComment={handleAddComment}
-          onAddMessage={handleAddMessage}
-        />
+            <ContactSection
+              profile={localized.profile}
+              lang={lang}
+              onAddComment={handleAddComment}
+              onAddMessage={handleAddMessage}
+            />
+          </>
+        ) : (
+          <HeroSection
+            profile={localized.profile}
+            lang={lang}
+            onExplore={openAboutPage}
+          />
+        )}
       </main>
 
       {cvOpen && (

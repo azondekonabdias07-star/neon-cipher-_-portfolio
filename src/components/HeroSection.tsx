@@ -17,7 +17,6 @@ const HERO_PERSON_PATH = SITE_IMAGES.heroPersonCutout;
 export const HeroSection: React.FC<HeroSectionProps> = ({ profile, lang, onExplore }) => {
   const t = TRANSLATIONS[lang].hero;
   const [scrollY, setScrollY] = useState(0);
-  const [personCutoutUrl, setPersonCutoutUrl] = useState<string | null>(null);
   const [isEntering, setIsEntering] = useState(false);
 
   useEffect(() => {
@@ -31,105 +30,11 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ profile, lang, onExplo
     return () => window.removeEventListener('scroll', handleScroll);
   }, [isEntering]);
 
-  // Remove the solid pure-white studio backdrop from the generated person figure via border flood-fill
-  useEffect(() => {
-    let cancelled = false;
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.src = HERO_PERSON_PATH;
-
-    img.onload = () => {
-      if (cancelled) return;
-      const canvas = document.createElement('canvas');
-      canvas.width = img.naturalWidth;
-      canvas.height = img.naturalHeight;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-
-      ctx.drawImage(img, 0, 0);
-      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      const { data, width, height } = imageData;
-      const visited = new Uint8Array(width * height);
-      const queue = new Int32Array(width * height);
-      let head = 0;
-      let tail = 0;
-
-      const isBackdropWhite = (idx: number) => {
-        const p = idx * 4;
-        const r = data[p];
-        const g = data[p + 1];
-        const b = data[p + 2];
-        const maxC = Math.max(r, g, b);
-        const minC = Math.min(r, g, b);
-        return r >= 238 && g >= 238 && b >= 238 && maxC - minC <= 12;
-      };
-
-      const enqueue = (x: number, y: number) => {
-        if (x < 0 || y < 0 || x >= width || y >= height) return;
-        const idx = y * width + x;
-        if (visited[idx]) return;
-        if (isBackdropWhite(idx)) {
-          visited[idx] = 1;
-          queue[tail++] = idx;
-        }
-      };
-
-      for (let x = 0; x < width; x++) {
-        enqueue(x, 0);
-        enqueue(x, height - 1);
-      }
-      for (let y = 0; y < height; y++) {
-        enqueue(0, y);
-        enqueue(width - 1, y);
-      }
-
-      while (head < tail) {
-        const curr = queue[head++];
-        data[curr * 4 + 3] = 0;
-        const cx = curr % width;
-        const cy = (curr - cx) / width;
-        enqueue(cx + 1, cy);
-        enqueue(cx - 1, cy);
-        enqueue(cx, cy + 1);
-        enqueue(cx, cy - 1);
-      }
-
-      for (let y = 1; y < height - 1; y++) {
-        for (let x = 1; x < width - 1; x++) {
-          const idx = y * width + x;
-          if (visited[idx]) continue;
-          const touchesBg =
-            visited[idx - 1] ||
-            visited[idx + 1] ||
-            visited[idx - width] ||
-            visited[idx + width];
-          if (touchesBg) {
-            const p = idx * 4;
-            const lum = (data[p] + data[p + 1] + data[p + 2]) / 3;
-            if (lum > 215) {
-              data[p + 3] = Math.round(data[p + 3] * 0.45);
-            }
-          }
-        }
-      }
-
-      ctx.putImageData(imageData, 0, 0);
-      if (!cancelled) {
-        setPersonCutoutUrl(canvas.toDataURL('image/png'));
-      }
-    };
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   const triggerDoorwayEntrance = () => {
     if (isEntering) return;
     setIsEntering(true);
     window.setTimeout(() => {
       onExplore();
-      window.setTimeout(() => setIsEntering(false), 750);
     }, 680);
   };
 
@@ -137,22 +42,11 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ profile, lang, onExplo
   const scrollProgress = Math.min(1, Math.max(0, scrollY / 480));
   const bgScale = 1 + scrollProgress * 0.14;
   const textRiseY = -scrollProgress * 95;
-  const personShiftY = scrollProgress * 40;
 
   return (
     <section
       id="home"
-      onClick={triggerDoorwayEntrance}
-      role="button"
-      tabIndex={0}
-      aria-label={t.ariaDoorway}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          triggerDoorwayEntrance();
-        }
-      }}
-      className="relative min-h-screen min-h-[100svh] w-full overflow-hidden flex flex-col items-center justify-end bg-[#090c12] cursor-pointer focus-visible:outline-none"
+      className="relative min-h-screen min-h-[100svh] w-full overflow-hidden flex flex-col items-center justify-end bg-[#090c12]"
     >
       {/* Layer 0: Mountain + Trees Backdrop (zooms inward like a video doorway on click/scroll) */}
       <motion.div
@@ -240,39 +134,18 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ profile, lang, onExplo
         </h1>
       </motion.div>
 
-      {/* Layer 2: Centered Person Standing in Front of the Mountain & Text (steps into the doorway on click) */}
-      <motion.div
-        initial={{ opacity: 0, y: 36 }}
-        animate={
-          isEntering
-            ? { opacity: 0, y: 20, scale: 1.24 }
-            : { opacity: 1 - scrollProgress * 0.4, y: personShiftY, scale: 1 }
-        }
-        transition={{ duration: isEntering ? 0.68 : 0.85, ease: [0.16, 1, 0.3, 1] }}
+      {/* Layer 2: Static person portrait in front of the mountain and text */}
+      <div
         className="relative z-30 flex flex-col items-center justify-end pointer-events-none select-none mt-auto"
       >
         <div className="relative w-[215px] min-[380px]:w-[245px] sm:w-[300px] md:w-[350px] lg:w-[380px] aspect-[3/4] -mb-4">
-          {personCutoutUrl ? (
-            <img
-              src={personCutoutUrl}
-              alt={`${profile.displayName} face à la montagne`}
-              className="w-full h-full object-contain object-bottom drop-shadow-[0_20px_40px_rgba(0,0,0,0.75)]"
-              style={{
-                maskImage: 'linear-gradient(to bottom, black 82%, transparent 100%)',
-                WebkitMaskImage: 'linear-gradient(to bottom, black 82%, transparent 100%)',
-                filter: 'brightness(0.88) contrast(1.06)',
-              }}
-            />
-          ) : (
-            <img
-              src={HERO_PERSON_PATH}
-              alt={`${profile.displayName} face à la montagne`}
-              onError={() => console.error(`Impossible de charger l’image du hero : ${HERO_PERSON_PATH}`)}
-              className="w-full h-full object-contain object-bottom"
-            />
-          )}
+          <img
+            src={HERO_PERSON_PATH}
+            alt={`${profile.displayName} face à la montagne`}
+            className="w-full h-full object-contain object-bottom drop-shadow-[0_20px_40px_rgba(0,0,0,0.75)]"
+          />
         </div>
-      </motion.div>
+      </div>
 
       {/* Layer 3: Expanding Dark-Blue Portal Vignette on Doorway Transition */}
       <motion.div
@@ -283,7 +156,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ profile, lang, onExplo
             : { opacity: 0 }
         }
         transition={{ duration: 0.65, ease: 'easeInOut' }}
-        className="absolute inset-0 z-30 pointer-events-none bg-[radial-gradient(circle_at_center,rgba(9,12,18,0.65)_0%,rgba(9,12,18,0.98)_75%)]"
+        className="absolute inset-0 z-10 pointer-events-none bg-[radial-gradient(circle_at_center,rgba(9,12,18,0.65)_0%,rgba(9,12,18,0.98)_75%)]"
       />
 
       {/* Bottom Seamless Blend into About Me */}
