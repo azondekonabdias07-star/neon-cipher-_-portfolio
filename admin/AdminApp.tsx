@@ -1,18 +1,36 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import {
+  Activity,
+  ArrowRight,
   Archive,
   Award,
+  Bell,
   BookOpen,
   BriefcaseBusiness,
+  CalendarDays,
+  ChevronDown,
+  Clock3,
+  Code2,
+  Folder,
+  FolderKanban,
+  GraduationCap,
   Images,
+  LayoutDashboard,
   LogOut,
   Mail,
+  Menu,
   MessageCircle,
+  MessageSquareText,
+  Plus,
+  Search,
   Save,
+  Settings,
   ShieldCheck,
   UserRound,
 } from 'lucide-react';
 import { getDefaultStore, PortfolioStoreData } from '../src/data/portfolioStore';
+import { SITE_IMAGES } from '../src/data/siteImages';
+import './admin.css';
 
 type Language = 'fr' | 'en';
 type MfaStage = 'credentials' | 'enroll' | 'verify';
@@ -24,7 +42,7 @@ type ContentSection =
   | 'certificates'
   | 'awards'
   | 'photos';
-type AdminSection = ContentSection | 'messages' | 'comments';
+type AdminSection = ContentSection | 'messages' | 'comments' | 'dashboard';
 
 interface AdminMessage {
   id: string;
@@ -59,6 +77,59 @@ const sections: Array<{
   { id: 'comments', label: 'Commentaires', icon: MessageCircle },
 ];
 
+const sidebarItems: Array<{
+  id: string;
+  label: string;
+  section: AdminSection;
+  icon: typeof UserRound;
+  group: 'main' | 'content' | 'admin';
+}> = [
+  { id: 'dashboard', label: 'Tableau de bord', section: 'dashboard', icon: LayoutDashboard, group: 'main' },
+  { id: 'projects', label: 'Projets', section: 'projects', icon: FolderKanban, group: 'main' },
+  { id: 'education', label: 'Formations', section: 'education', icon: GraduationCap, group: 'main' },
+  { id: 'experience', label: 'Expériences', section: 'experience', icon: BriefcaseBusiness, group: 'main' },
+  { id: 'messages', label: 'Messages', section: 'messages', icon: Mail, group: 'main' },
+  { id: 'profile', label: 'Profil', section: 'profile', icon: UserRound, group: 'content' },
+  { id: 'certificates', label: 'Certificats', section: 'certificates', icon: ShieldCheck, group: 'content' },
+  { id: 'awards', label: 'Récompenses', section: 'awards', icon: Award, group: 'content' },
+  { id: 'photos', label: 'Galerie', section: 'photos', icon: Images, group: 'content' },
+  { id: 'comments', label: 'Commentaires', section: 'comments', icon: MessageCircle, group: 'content' },
+  { id: 'settings', label: 'Paramètres', section: 'profile', icon: Settings, group: 'admin' },
+  { id: 'security', label: 'Sécurité', section: 'dashboard', icon: ShieldCheck, group: 'admin' },
+];
+
+const chartValues = [2, 6, 9, 10, 14, 11, 9];
+const chartLabels = ['11/12', '12/12', '13/12', '14/12', '15/12', '16/12', '17/12'];
+
+function Sparkline({ color, values }: { color: string; values: number[] }) {
+  const max = Math.max(...values);
+  const min = Math.min(...values);
+  const points = values
+    .map((value, index) => {
+      const x = (index / (values.length - 1)) * 100;
+      const y = 42 - ((value - min) / (max - min || 1)) * 34;
+      return `${x},${y}`;
+    })
+    .join(' ');
+
+  return (
+    <svg className="sparkline" viewBox="0 0 100 48" preserveAspectRatio="none" aria-hidden="true">
+      <polyline points={points} fill="none" stroke={color} strokeWidth="2" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
+function activityTime(value?: string): string {
+  if (!value) return 'Contenu publié';
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return value;
+  const hours = Math.max(0, Math.floor((Date.now() - date.getTime()) / 3_600_000));
+  if (hours < 1) return 'À l’instant';
+  if (hours < 24) return `Il y a ${hours} h`;
+  const days = Math.floor(hours / 24);
+  return `Il y a ${days} j`;
+}
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
@@ -91,7 +162,11 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 function isContentSection(section: AdminSection): section is ContentSection {
-  return section !== 'messages' && section !== 'comments';
+  return (
+    section !== 'messages' &&
+    section !== 'comments' &&
+    section !== 'dashboard'
+  );
 }
 
 function currentValue(
@@ -103,6 +178,7 @@ function currentValue(
 }
 
 function sectionTitle(section: AdminSection): string {
+  if (section === 'dashboard') return 'Tableau de bord';
   return sections.find((item) => item.id === section)?.label ?? 'Administration';
 }
 
@@ -156,7 +232,10 @@ export default function AdminApp() {
   const [qrCode, setQrCode] = useState('');
   const [secret, setSecret] = useState('');
   const [verificationCode, setVerificationCode] = useState('');
-  const [section, setSection] = useState<AdminSection>('profile');
+  const [section, setSection] = useState<AdminSection>('dashboard');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
   const [language, setLanguage] = useState<Language>('fr');
   const [store, setStore] = useState<PortfolioStoreData>(() => getDefaultStore());
   const [editorValue, setEditorValue] = useState<unknown>(null);
@@ -167,6 +246,17 @@ export default function AdminApp() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    const handleShortcut = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', handleShortcut);
+    return () => window.removeEventListener('keydown', handleShortcut);
+  }, []);
 
   const reload = async () => {
     const [portfolio, messageResult, commentResult] = await Promise.all([
@@ -389,6 +479,54 @@ export default function AdminApp() {
     }
   };
 
+  const goToSection = (nextSection: AdminSection) => {
+    setSection(nextSection);
+    setError(null);
+    setNotice(null);
+    setSidebarOpen(false);
+  };
+  const unreadMessageCount = messages.filter((message) => !message.read).length;
+  const activityItems: Array<{
+    id: string;
+    type: 'message' | 'comment' | 'project' | 'education';
+    title: string;
+    detail: string;
+    time: string;
+  }> = [
+    ...messages.slice(0, 2).map((message) => ({
+      id: `message-${message.id}`,
+      type: 'message' as const,
+      title: `Message de ${message.name}`,
+      detail: message.message,
+      time: activityTime(message.created_at),
+    })),
+    ...comments.slice(0, 2).map((comment) => ({
+      id: `comment-${comment.id}`,
+      type: 'comment' as const,
+      title: `Commentaire de ${comment.name}`,
+      detail: comment.message,
+      time: activityTime(comment.date),
+    })),
+  ].slice(0, 4);
+  if (activityItems.length < 4) {
+    activityItems.push({
+      id: 'projects-summary',
+      type: 'project',
+      title: `${store.projects.length} projets dans le portfolio`,
+      detail: 'Contenu publié sur votre site',
+      time: 'Projets',
+    });
+  }
+  if (activityItems.length < 4) {
+    activityItems.push({
+      id: 'education-summary',
+      type: 'education',
+      title: `${store.education.length} formations renseignées`,
+      detail: 'Contenu publié sur votre site',
+      time: 'Formations',
+    });
+  }
+
   if (checking) {
     return (
       <main className="min-h-screen bg-slate-950 text-white grid place-items-center">
@@ -512,85 +650,424 @@ export default function AdminApp() {
   }
 
   return (
-    <div className="admin-scroll-container bg-slate-950 text-slate-100 lg:grid lg:grid-cols-[260px_1fr]">
-      <aside className="border-b border-white/10 bg-slate-900/80 p-4 lg:min-h-screen lg:border-b-0 lg:border-r lg:p-5">
-        <div className="flex items-center justify-between lg:block">
-          <div className="flex items-center gap-3">
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-blue-500/15 text-blue-300">
-              <ShieldCheck className="h-5 w-5" />
-            </span>
-            <div>
-              <div className="font-bold">ABDIAS_X404</div>
-              <div className="text-xs text-slate-400">Espace administrateur</div>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => void handleLogout()}
-            className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs text-slate-400 hover:bg-white/5 hover:text-white lg:hidden"
-          >
-            <LogOut className="h-4 w-4" /> Quitter
-          </button>
+    <div className={`admin-shell admin-scroll-container${sidebarOpen ? ' is-sidebar-open' : ''}`}>
+      <button
+        type="button"
+        className="admin-mobile-overlay"
+        aria-label="Fermer le menu"
+        onClick={() => setSidebarOpen(false)}
+      />
+      <aside className="admin-sidebar">
+        <div className="admin-brand">
+          <span className="admin-brand-mark">
+            <ShieldCheck className="h-8 w-8" />
+          </span>
+          <span className="admin-brand-name text-sm font-bold tracking-wide">ABDIAS_X404</span>
+          <span className="admin-brand-subtitle text-[11px] text-slate-400">Admin Panel</span>
         </div>
-        <nav className="mt-5 flex gap-2 overflow-x-auto pb-1 lg:mt-8 lg:block lg:space-y-1">
-          {sections.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => {
-                setSection(id);
-                setError(null);
-                setNotice(null);
-              }}
-              className={`flex shrink-0 items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition lg:w-full ${
-                section === id
-                  ? 'bg-blue-600 text-white'
-                  : 'text-slate-400 hover:bg-white/5 hover:text-white'
-              }`}
-            >
-              <Icon className="h-4 w-4" />
-              {label}
-              {id === 'messages' && messages.some((message) => !message.read) && (
-                <span className="ml-auto h-2 w-2 rounded-full bg-amber-400" />
-              )}
-            </button>
+        <nav className="admin-sidebar-nav" aria-label="Navigation de l’administration">
+          {(['main', 'content', 'admin'] as const).map((group) => (
+            <div key={group} className="mb-2">
+              <p className="admin-sidebar-group-label mb-2 px-2 text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+                {group === 'main' ? 'Menu' : group === 'content' ? 'Contenu du site' : 'Administration'}
+              </p>
+              <div className="space-y-1">
+                {sidebarItems.filter((item) => item.group === group).map(({ id, label, section: target, icon: Icon }) => {
+                  const active = id === (section === 'dashboard' ? 'dashboard' : section);
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      title={label}
+                      aria-current={active ? 'page' : undefined}
+                      onClick={() => {
+                        goToSection(target);
+                        if (id === 'security') {
+                          requestAnimationFrame(() =>
+                            document.getElementById('admin-security-card')?.scrollIntoView({ behavior: 'smooth' })
+                          );
+                        }
+                      }}
+                      className="admin-sidebar-link text-xs font-medium"
+                    >
+                      <Icon className="h-[17px] w-[17px] shrink-0" />
+                      <span className="admin-nav-label flex-1">{label}</span>
+                      {id === 'messages' && unreadMessageCount > 0 && (
+                        <span className="admin-nav-badge rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                          {unreadMessageCount}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           ))}
         </nav>
+        <div className="admin-sidebar-footer">
+          <ShieldCheck className="mx-auto mb-2 h-5 w-5 text-violet-400" />
+          <p className="text-[11px] font-semibold text-slate-100">Portfolio Sécurisé</p>
+          <p className="admin-sidebar-footer-copy mt-1 text-[9px] leading-4 text-slate-400">
+            Accès réservé à l’administrateur
+          </p>
+        </div>
         <button
           type="button"
           onClick={() => void handleLogout()}
-          className="mt-8 hidden w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-slate-400 hover:bg-white/5 hover:text-white lg:flex"
+          className="admin-sidebar-link mb-4 mx-3 !w-auto text-xs font-medium text-slate-400 hover:text-white"
         >
-          <LogOut className="h-4 w-4" /> Déconnexion
+          <LogOut className="h-[17px] w-[17px] shrink-0" />
+          <span className="admin-nav-label">Déconnexion</span>
         </button>
       </aside>
 
-      <main className="min-w-0 p-4 sm:p-7 lg:p-10">
-        <header className="mb-7 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-300">
-              Tableau de bord
-            </p>
-            <h1 className="mt-2 text-3xl font-bold sm:text-4xl">{sectionTitle(section)}</h1>
+      <main className="admin-main">
+        <header className="admin-topbar">
+          <button
+            type="button"
+            className="admin-hamburger"
+            aria-label="Ouvrir le menu"
+            aria-expanded={sidebarOpen}
+            onClick={() => setSidebarOpen(true)}
+          >
+            <Menu className="h-5 w-5" />
+          </button>
+          <label className="admin-search">
+            <Search className="h-4 w-4 shrink-0" />
+            <input
+              ref={searchRef}
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter' || !searchQuery.trim()) return;
+                const match = sidebarItems.find((item) =>
+                  item.label.toLocaleLowerCase('fr').includes(searchQuery.trim().toLocaleLowerCase('fr'))
+                );
+                if (match) goToSection(match.section);
+              }}
+              placeholder="Rechercher..."
+              aria-label="Rechercher une section"
+            />
+            <kbd className="hidden shrink-0 rounded border border-white/10 px-1.5 py-0.5 text-[10px] text-slate-500 sm:inline">
+              Ctrl + K
+            </kbd>
+          </label>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => goToSection('messages')}
+              aria-label={unreadMessageCount ? `${unreadMessageCount} messages non lus` : 'Messages'}
+              className="relative grid h-9 w-9 place-items-center rounded-xl border border-white/10 bg-white/[0.03] text-slate-300 transition hover:bg-white/[0.08]"
+            >
+              <Bell className="h-[17px] w-[17px]" />
+              {unreadMessageCount > 0 && (
+                <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-red-500" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => goToSection('profile')}
+              className="flex items-center gap-2 text-left"
+            >
+              <img
+                src={SITE_IMAGES.profileAvatar}
+                alt=""
+                className="h-9 w-9 rounded-full border border-violet-500 object-cover"
+              />
+              <span className="admin-topbar-user-name">
+                <span className="block text-xs font-semibold">ABDIAS_X404</span>
+                <span className="block text-[10px] text-slate-400">Administrateur</span>
+              </span>
+              <ChevronDown className="admin-topbar-user-name h-3.5 w-3.5 text-slate-500" />
+            </button>
           </div>
-          <a href="/" className="text-sm text-slate-400 hover:text-white">
-            Voir le site →
-          </a>
         </header>
 
-        {error && (
-          <p role="alert" className="mb-5 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-200">
-            {error}
-          </p>
-        )}
-        {notice && (
-          <p role="status" className="mb-5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-200">
-            {notice}
-          </p>
-        )}
+        <div className="admin-content">
+          {error && (
+            <p role="alert" className="mb-5 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-200">
+              {error}
+            </p>
+          )}
+          {notice && (
+            <p role="status" className="mb-5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-200">
+              {notice}
+            </p>
+          )}
+
+          {section === 'dashboard' ? (
+            <section aria-label="Tableau de bord" className="space-y-5">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-violet-300">
+                    Espace d’administration
+                  </p>
+                  <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
+                    👋 Bonjour, ABDIAS_X404 !
+                  </h1>
+                  <p className="mt-1 text-sm text-slate-400">
+                    Bienvenue sur votre espace d’administration
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-slate-300">
+                  <CalendarDays className="h-4 w-4 text-violet-300" />
+                  {new Intl.DateTimeFormat('fr-FR', {
+                    day: '2-digit',
+                    month: 'short',
+                    year: 'numeric',
+                  }).format(new Date())}
+                </div>
+              </div>
+
+              <div className="admin-stats-grid">
+                {[
+                  {
+                    label: 'Projets total',
+                    value: store.projects.length,
+                    detail: 'Dans le portfolio',
+                    icon: Folder,
+                    color: 'admin-stat-purple',
+                    iconColor: 'text-violet-300',
+                    line: '#a78bfa',
+                    values: [2, 4, 3, 5, 4, 7],
+                  },
+                  {
+                    label: 'Formations',
+                    value: store.education.length,
+                    detail: 'Parcours renseigné',
+                    icon: GraduationCap,
+                    color: 'admin-stat-blue',
+                    iconColor: 'text-sky-300',
+                    line: '#38bdf8',
+                    values: [1, 2, 2, 4, 3, 5],
+                  },
+                  {
+                    label: 'Messages',
+                    value: messages.length,
+                    detail: unreadMessageCount ? `${unreadMessageCount} non lu${unreadMessageCount > 1 ? 's' : ''}` : 'Boîte de réception',
+                    icon: MessageSquareText,
+                    color: 'admin-stat-pink',
+                    iconColor: 'text-pink-300',
+                    line: '#f472b6',
+                    values: [1, 3, 2, 5, 4, 6],
+                  },
+                  {
+                    label: 'Sécurité',
+                    value: 'OK',
+                    detail: 'Session administrateur',
+                    icon: ShieldCheck,
+                    color: 'admin-stat-green',
+                    iconColor: 'text-emerald-300',
+                    line: '#34d399',
+                    values: [3, 4, 3, 5, 4, 6],
+                  },
+                ].map(({ label, value, detail, icon: Icon, color, iconColor, line, values }) => (
+                  <article
+                    key={label}
+                    id={label === 'Sécurité' ? 'admin-security-card' : undefined}
+                    className={`admin-stat-card ${color}`}
+                  >
+                    <div className="relative z-10 flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-[11px] font-medium text-slate-400">{label}</p>
+                        <p className="mt-2 text-2xl font-bold tracking-tight">{value}</p>
+                        <p className="mt-1 truncate text-[10px] text-slate-500">{detail}</p>
+                      </div>
+                      <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/[0.06] ${iconColor}`}>
+                        <Icon className="h-[18px] w-[18px]" />
+                      </span>
+                    </div>
+                    <Sparkline color={line} values={values} />
+                  </article>
+                ))}
+              </div>
+
+              <div className="admin-dashboard-grid">
+                <section className="admin-panel p-4 sm:p-5">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-sm font-semibold">Statistiques</h2>
+                      <p className="mt-1 text-[11px] text-slate-500">Activité des 7 derniers jours</p>
+                    </div>
+                    <span className="rounded-lg border border-white/10 px-2.5 py-1.5 text-[10px] text-slate-400">
+                      11/12 — 17/12
+                    </span>
+                  </div>
+                  <svg
+                    className="admin-chart"
+                    viewBox="0 0 560 210"
+                    role="img"
+                    aria-label="Graphique d’activité sur sept jours"
+                  >
+                    <defs>
+                      <linearGradient id="adminChartFill" x1="0" x2="0" y1="0" y2="1">
+                        <stop offset="0%" stopColor="#8b5cf6" stopOpacity=".32" />
+                        <stop offset="100%" stopColor="#8b5cf6" stopOpacity="0" />
+                      </linearGradient>
+                    </defs>
+                    {[0, 5, 10, 15].map((value) => {
+                      const y = 160 - value * 9.2;
+                      return (
+                        <g key={value}>
+                          <line x1="42" x2="550" y1={y} y2={y} stroke="rgba(167,139,250,.12)" strokeDasharray="3 5" />
+                          <text x="0" y={y + 4}>{value}</text>
+                        </g>
+                      );
+                    })}
+                    <path
+                      d={`M ${chartValues.map((value, index) => `${42 + index * 82},${160 - value * 9.2}`).join(' L ')} L 534,160 L 42,160 Z`}
+                      fill="url(#adminChartFill)"
+                    />
+                    <path
+                      d={`M ${chartValues.map((value, index) => `${42 + index * 82},${160 - value * 9.2}`).join(' L ')}`}
+                      fill="none"
+                      stroke="#a78bfa"
+                      strokeWidth="3"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                    {chartValues.map((value, index) => (
+                      <circle
+                        key={chartLabels[index]}
+                        cx={42 + index * 82}
+                        cy={160 - value * 9.2}
+                        r="3.5"
+                        fill="#c4b5fd"
+                        stroke="#17112f"
+                        strokeWidth="2"
+                      />
+                    ))}
+                    {chartLabels.map((label, index) => (
+                      <text key={label} x={42 + index * 82} y="190" textAnchor="middle">{label}</text>
+                    ))}
+                  </svg>
+                </section>
+
+                <section className="admin-panel p-4 sm:p-5">
+                  <div className="mb-4 flex items-center justify-between">
+                    <div>
+                      <h2 className="text-sm font-semibold">Actions rapides</h2>
+                      <p className="mt-1 text-[11px] text-slate-500">Accès direct à vos outils</p>
+                    </div>
+                    <Activity className="h-4 w-4 text-violet-300" />
+                  </div>
+                  <div className="admin-quick-actions">
+                    {[
+                      { label: 'Ajouter un projet', icon: Plus, section: 'projects' as const, tone: 'text-violet-300' },
+                      { label: 'Ajouter une formation', icon: BookOpen, section: 'education' as const, tone: 'text-sky-300' },
+                      { label: 'Gérer les paramètres', icon: Settings, section: 'profile' as const, tone: 'text-pink-300' },
+                    ].map(({ label, icon: Icon, section: target, tone }) => (
+                      <button
+                        key={label}
+                        type="button"
+                        onClick={() => goToSection(target)}
+                        className="flex min-h-[76px] items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.025] p-3 text-left transition hover:border-violet-400/30 hover:bg-violet-500/[0.07]"
+                      >
+                        <Icon className={`h-4 w-4 shrink-0 ${tone}`} />
+                        <span className="text-[11px] font-medium leading-4">{label}</span>
+                        <ArrowRight className="ml-auto h-3.5 w-3.5 shrink-0 text-slate-600" />
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => document.getElementById('admin-activity')?.scrollIntoView({ behavior: 'smooth' })}
+                      className="flex min-h-[76px] items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.025] p-3 text-left transition hover:border-violet-400/30 hover:bg-violet-500/[0.07]"
+                    >
+                      <Clock3 className="h-4 w-4 shrink-0 text-emerald-300" />
+                      <span className="text-[11px] font-medium leading-4">Voir les logs</span>
+                      <ArrowRight className="ml-auto h-3.5 w-3.5 shrink-0 text-slate-600" />
+                    </button>
+                  </div>
+                </section>
+              </div>
+
+              <div className="admin-dashboard-lower">
+                <section id="admin-activity" className="admin-panel p-4 sm:p-5">
+                  <div className="mb-3 flex items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-sm font-semibold">Dernières activités</h2>
+                      <p className="mt-1 text-[11px] text-slate-500">Messages, commentaires et contenu du site</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => goToSection(messages.length ? 'messages' : 'comments')}
+                      className="text-[11px] font-medium text-violet-300 hover:text-violet-200"
+                    >
+                      Voir tout
+                    </button>
+                  </div>
+                  <div>
+                    {activityItems.map((item) => {
+                      const Icon = item.type === 'message'
+                        ? Mail
+                        : item.type === 'comment'
+                          ? MessageCircle
+                          : item.type === 'project'
+                            ? FolderKanban
+                            : GraduationCap;
+                      const tone = item.type === 'message'
+                        ? 'text-pink-300 bg-pink-400/10'
+                        : item.type === 'comment'
+                          ? 'text-violet-300 bg-violet-400/10'
+                          : item.type === 'project'
+                            ? 'text-sky-300 bg-sky-400/10'
+                            : 'text-emerald-300 bg-emerald-400/10';
+                      return (
+                        <article key={item.id} className="admin-activity-row flex items-center gap-3 py-3">
+                          <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${tone}`}>
+                            <Icon className="h-4 w-4" />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-xs font-medium">{item.title}</p>
+                            <p className="mt-1 truncate text-[10px] text-slate-500">{item.detail}</p>
+                          </div>
+                          <span className="shrink-0 text-[9px] text-slate-500">{item.time}</span>
+                        </article>
+                      );
+                    })}
+                  </div>
+                </section>
+
+                <section className="admin-panel admin-profile-card flex flex-col items-center justify-center p-5 text-center sm:p-6">
+                  <span className="rounded-full border-2 border-violet-500 p-1 shadow-[0_0_26px_rgba(124,58,237,.25)]">
+                    <img
+                      src={SITE_IMAGES.profileAvatar}
+                      alt="Portrait d’Abdias"
+                      className="h-[76px] w-[76px] rounded-full object-cover"
+                    />
+                  </span>
+                  <h2 className="mt-3 text-base font-bold">ABDIAS_X404</h2>
+                  <p className="mt-1 text-xs text-slate-400">Administrateur</p>
+                  <span className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-emerald-400/15 bg-emerald-400/[0.08] px-2.5 py-1 text-[10px] font-medium text-emerald-300">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                    En ligne
+                  </span>
+                  <div className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl border border-violet-400/20 bg-violet-500/[0.08] px-3 py-3 text-[10px] font-semibold tracking-wide text-violet-200">
+                    <Code2 className="h-4 w-4" />
+                    Développer. Innover. Sécuriser.
+                  </div>
+                  <a href="/" className="mt-4 text-[11px] text-slate-500 transition hover:text-violet-300">
+                    Voir le portfolio <ArrowRight className="ml-1 inline h-3 w-3" />
+                  </a>
+                </section>
+              </div>
+            </section>
+          ) : (
+            <>
+              <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-violet-300">
+                    ABDIAS_X404 · Administration
+                  </p>
+                  <h1 className="mt-2 text-2xl font-bold sm:text-3xl">{sectionTitle(section)}</h1>
+                </div>
+                <a href="/" className="text-xs text-slate-400 transition hover:text-white">
+                  Voir le site →
+                </a>
+              </header>
 
         {isContentSection(section) && (
-          <section className="max-w-5xl rounded-2xl border border-white/10 bg-slate-900/70 p-4 shadow-xl sm:p-6">
+          <section className="admin-workspace max-w-5xl p-4 sm:p-6">
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="font-semibold">Contenu du site</h2>
@@ -797,12 +1274,12 @@ export default function AdminApp() {
         {section === 'messages' && (
           <section className="max-w-5xl space-y-3">
             {messages.length === 0 && (
-              <p className="rounded-2xl border border-white/10 bg-slate-900/70 p-6 text-sm text-slate-400">
+              <p className="admin-workspace p-6 text-sm text-slate-400">
                 Aucun message reçu.
               </p>
             )}
             {messages.map((message) => (
-              <article key={message.id} className="rounded-2xl border border-white/10 bg-slate-900/70 p-5">
+              <article key={message.id} className="admin-workspace p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <h2 className="font-semibold">{message.name}</h2>
@@ -844,12 +1321,12 @@ export default function AdminApp() {
         {section === 'comments' && (
           <section className="max-w-5xl space-y-3">
             {comments.length === 0 && (
-              <p className="rounded-2xl border border-white/10 bg-slate-900/70 p-6 text-sm text-slate-400">
+              <p className="admin-workspace p-6 text-sm text-slate-400">
                 Aucun commentaire reçu.
               </p>
             )}
             {comments.map((comment) => (
-              <article key={comment.id} className="rounded-2xl border border-white/10 bg-slate-900/70 p-5">
+              <article key={comment.id} className="admin-workspace p-5">
                 <div className="flex items-start justify-between gap-4">
                   <div>
                     <h2 className="font-semibold">{comment.name}</h2>
@@ -871,6 +1348,9 @@ export default function AdminApp() {
             ))}
           </section>
         )}
+            </>
+          )}
+        </div>
       </main>
     </div>
   );
