@@ -1,5 +1,5 @@
-import { getEnv, getPortfolioData, json } from './_lib/admin';
-import type { VercelRequest, VercelResponse } from './_lib/admin';
+import { getEnv, getPortfolioData, json } from './_lib/admin.js';
+import type { VercelRequest, VercelResponse } from './_lib/admin.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'GET') return json(res, 405, { error: 'Méthode non autorisée.' });

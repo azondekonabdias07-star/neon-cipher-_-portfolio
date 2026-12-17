@@ -10,8 +10,8 @@ import {
   requireSameOrigin,
   setPendingSessionCookie,
   setSessionCookie,
-} from '../_lib/admin';
-import type { VercelRequest, VercelResponse } from '../_lib/admin';
+} from '../_lib/admin.js';
+import type { VercelRequest, VercelResponse } from '../_lib/admin.js';
 
 interface SupabaseFactor {
   id: string;

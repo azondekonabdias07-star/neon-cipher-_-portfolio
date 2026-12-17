@@ -4,8 +4,8 @@ import {
   requireAdmin,
   requireSameOrigin,
   serviceRequest,
-} from '../_lib/admin';
-import type { VercelRequest, VercelResponse } from '../_lib/admin';
+} from '../_lib/admin.js';
+import type { VercelRequest, VercelResponse } from '../_lib/admin.js';
 
 function isPortfolioContent(value: Record<string, unknown>): boolean {
   return (

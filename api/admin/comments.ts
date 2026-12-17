@@ -4,8 +4,8 @@ import {
   requireAdmin,
   requireSameOrigin,
   serviceRequest,
-} from '../_lib/admin';
-import type { VercelRequest, VercelResponse } from '../_lib/admin';
+} from '../_lib/admin.js';
+import type { VercelRequest, VercelResponse } from '../_lib/admin.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const env = await requireAdmin(req, res);
